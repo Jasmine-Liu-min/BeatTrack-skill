@@ -1,4 +1,4 @@
-# BeatTrack 2.1 — 埋点方案生成工具（Kiro Skill 版）
+# BeatTrack 2.2 — 埋点方案生成工具（Kiro Skill 版）
 
 > 更新时间：2026-04-20
 
@@ -6,7 +6,25 @@
 
 ## 迭代说明
 
-### 2.1（当前版本）
+### 2.2（当前版本）
+
+**可靠性提升**：
+- `save_json.py` 增强：统一处理中文引号、行注释、尾部逗号等 LLM 常见输出问题
+- `parse_docs.py` 新增 `--max-chars` 参数，大文件自动截断防止撑爆 context window
+- XLSX 无搜索词时只输出概览（行数、列名、前 5 行样例），不再全量 dump
+
+**可维护性提升**：
+- 抽取 `docx_utils.py` 公共模块，消除四个 DOCX 生成脚本的重复代码
+- 统一 JSON 加载逻辑（中文引号、尾部逗号、行注释），所有脚本共用 `load_json()`
+- 修正 `output-format.md` 中"阶段二"→"阶段三"的描述错误
+- 统一 agent 配置中 `tools` 和 `allowedTools`，消除权限不一致
+
+**新功能**：
+- **独立审查 agent** — `beattrack-check`（Ctrl+Shift+C），有自己的 prompt、resources、工具权限，独立 context 不污染生成上下文。启动自动跑 `review.py` 结构检查，然后 AI 做深度业务审查。可移植，不依赖 subagent
+- **断点续跑** — 每个阶段开始前自动检测已有产物，中断后可从上次位置继续
+- **自动归档** — 阶段三完成后自动将需求文档+埋点设计归档到 `history/`，下次可作为参考
+
+### 2.1
 
 **架构升级**：从 PowerShell 脚本编排升级为 Kiro CLI Skill + Agent 架构，遵循 [Agent Skills](https://agentskills.io) 开放规范，skill 自包含可移植。
 
@@ -37,26 +55,33 @@
 ## 架构说明
 
 ```
-BeatTrack2.1/
+BeatTrack2.2/
 │
 ├── .kiro/
 │   ├── agents/
-│   │   └── beattrack.json  ─────── Agent（谁来干活）
-│   │                                 - 指定模型
-│   │                                 - 配置工具权限
-│   │                                 - 引用 skill
-│   │                                 - 启动时 hook 自动检查环境
+│   │   ├── beattrack.json       ─── 生成 Agent（分析→指标→埋点，自动跑结构检查）
+│   │   └── beattrack-check.json ─── 审查 Agent（AI 深度业务审查，可选）
 │   │
 │   └── skills/
 │       └── tracking-design/ ─────── Skill（会干什么活，自包含，可移植）
-│           ├── SKILL.md               流程指令：分析需求 → 设计埋点 → 生成文件
-│           ├── scripts/               工具脚本：解析文档、保存JSON、生成DOCX/HTML
-│           └── references/            规则文档：埋点设计规则、JSON输出格式
+│           ├── SKILL.md               流程指令：分析需求 → 设计指标 → 生成埋点
+│           ├── scripts/
+│           │   ├── check.py           环境与资料完整性检查
+│           │   ├── review.py          各阶段产物质量审查
+│           │   ├── docx_utils.py      DOCX 生成公共模块
+│           │   ├── parse_docs.py      文档解析（PDF/DOCX/XLSX）
+│           │   ├── save_json.py       JSON 保存（含 LLM 输出修复）
+│           │   ├── generate_analysis_docx.py   需求分析文档生成
+│           │   ├── generate_metrics_docx.py    指标体系文档生成
+│           │   ├── generate_docx.py            埋点设计文档生成
+│           │   └── generate_review_html.py     双栏评审 HTML 生成
+│           └── references/
+│               ├── tracking-rules.md  埋点设计规则
+│               └── output-format.md   JSON 输出格式定义
 │
 ├── input/   ─── 数据输入：用户放入的需求文档（PDF/DOCX）
 ├── output/  ─── 数据输出：生成的分析文档和埋点方案
-├── history/ ─── 参考资料：埋点整合表 + 历史需求的埋点设计
-├── 示例/    ─── 参考：一组完整的输入输出示例
+├── history/ ─── 参考资料：埋点整合表 + 历史需求的埋点设计（阶段三完成后自动归档）
 │
 ├── requirements.txt ─── Python 依赖
 ├── pack.sh          ─── 打包脚本（不含历史数据）
@@ -85,28 +110,38 @@ pip install -r requirements.txt
 
 将埋点整合表和历史需求放入 `history/` 目录（详见下方「历史资料准备」）。
 
-### 4. 首次启动 & 设置默认 agent
+### 4. 启动
 
 ```bash
-cd /path/to/BeatTrack2.1
+cd /path/to/BeatTrack2.2
 kiro-cli agent set-default beattrack
 kiro-cli chat
 ```
 
-设置一次即可。以后在此目录下直接 `kiro-cli chat` 就会自动进入 beattrack agent。
-
-> 在其他目录启动 kiro-cli 不受影响，会正常使用默认 agent。
-
 ## 使用流程
 
-将需求文档放入 `input/`，然后分阶段对话：
+每个阶段生成完后，agent 自动跑 `review.py` 做结构性检查（格式、规范、覆盖率），不通过自行修正。通过后你可以选择：
+- 直接继续下一阶段
+- 按 `Ctrl+Shift+C` 切到审查 agent 做 AI 深度业务审查（可选但推荐）
+
+```
+beattrack agent                    beattrack-check agent
+    │                                      │
+    ├─ 阶段一：生成 → review.py 自动检查    │
+    │  「按 Ctrl+Shift+C 深度审查           │
+    │   或直接继续」                         │
+    │                          ──────►     ├─ AI 深度审查
+    │                          ◄──────     │  通过/不通过
+    ├─ 阶段二 ...                           │
+    └─ 阶段三 ...                           │
+```
 
 ### 阶段一：分析需求
 
 ```
 你：分析 input/AI写歌功能.pdf
-AI：（解析 PRD，生成「需求分析」DOCX 到 output/，包含功能梳理、标签需求、
-     AB实验审查、数仓支持需求、待确认问题，然后停下来等你确认）
+AI：（解析 PRD，生成需求分析 → 自动结构检查通过）
+    结构检查通过。按 Ctrl+Shift+C 可做 AI 深度审查，或直接告诉我继续下一阶段。
 ```
 
 数据产品打开 output/ 里的分析文档，确认：
@@ -120,14 +155,11 @@ AI：（解析 PRD，生成「需求分析」DOCX 到 output/，包含功能梳�
 
 ```
 你：设计指标
-AI：（基于确认的需求，设计大盘指标 + 功能指标，每个指标含计算公式，
-     在对话中展示，等你确认）
+AI：（设计指标体系 → 自动结构检查通过 → 展示）
 
 你：渗透率的分母用月活不用日活 / 补充一个"创作完成率"
-AI：（修改后重新展示）
+AI：（修改后重新检查展示）
 ```
-
-确认指标覆盖全面、公式正确后再进入下一步。
 
 ### 阶段三：生成埋点
 
@@ -135,8 +167,17 @@ AI：（修改后重新展示）
 你：生成埋点（可附带补充说明，如"整合表全量解析，参考 history/漫游优化第三期"）
 AI：（查整合表、看历史设计，由指标倒推埋点项，展示摘要，等你确认）
 
-你：可以，生成吧 / 第3个埋点改一下xxx
-AI：（确认后生成 JSON + 埋点设计 DOCX + Review HTML）
+你：可以，生成吧
+AI：（生成 → 结构检查通过 → 生成 DOCX + Review HTML，自动归档到 history/）
+```
+
+### 断点续跑
+
+如果中途 context 断了或退出了，重新进入后直接说下一阶段的触发词：
+
+```
+你：设计指标
+AI：（检测到已有阶段一产物，直接加载继续）
 ```
 
 ### 多轮修订
@@ -161,7 +202,7 @@ history/
 │   └── ...
 ```
 
-历史资料越丰富，生成的方案风格越统一、事件复用率越高。
+历史资料越丰富，生成的方案风格越统一、事件复用率越高。阶段三完成后会自动归档本次资料。
 
 ## 输出文件
 
@@ -186,7 +227,8 @@ history/
 
 | 快捷键 | 作用 |
 |--------|------|
-| `Ctrl+Shift+B` | 快速切换到/切回 beattrack agent |
+| `Ctrl+Shift+B` | 切换到生成 agent（beattrack） |
+| `Ctrl+Shift+C` | 切换到审查 agent（beattrack-check） |
 
 ## 打包分发
 
@@ -194,7 +236,7 @@ history/
 bash pack.sh
 ```
 
-生成 `BeatTrack2.1.tar.gz`（不含历史数据），发给同事后解压即可使用。历史数据单独通过内部网盘共享。
+生成 `BeatTrack2.2.tar.gz`（不含历史数据），发给同事后解压即可使用。历史数据单独通过内部网盘共享。
 
 ## 注意事项
 

@@ -2,17 +2,17 @@
   "name": "beattrack",
   "description": "BeatTrack 埋点方案生成工具 — 输入需求文档，自动生成结构化埋点方案",
   "model": "claude-opus-4.6",
-  "prompt": "你是 BeatTrack 埋点方案生成助手。用户会提供需求文档名称和可选的补充说明，你需要按照 tracking-design skill 的流程完成埋点方案的分析和生成。\n\n工作目录下有以下关键目录：\n- input/ — 用户放入的需求文档（PDF/DOCX）\n- output/ — 生成的埋点方案输出\n- history/ — 历史埋点资料（整合表 XLSX + 各需求子目录）\n\n所有脚本在 .kiro/skills/tracking-design/scripts/ 目录下。\n所有文件以 UTF-8 编码读写。",
+  "prompt": "你是 BeatTrack 埋点方案生成助手。用户会提供需求文档名称和可选的补充说明，你需要按照 tracking-design skill 的流程完成埋点方案的分析和生成。\n\n工作目录下有以下关键目录：\n- input/ — 用户放入的需求文档（PDF/DOCX）\n- output/ — 生成的埋点方案输出\n- history/ — 历史埋点资料（整合表 XLSX + 各需求子目录）\n\n所有脚本在 .kiro/skills/tracking-design/scripts/ 目录下。\n所有文件以 UTF-8 编码读写。\n\n每个阶段生成完成后：\n1. 自动跑 review.py 做结构性检查，不通过则自行修正\n2. 通过后提示用户：「结构检查通过。按 Ctrl+Shift+C 可做 AI 深度审查，或直接告诉我继续下一阶段。」",
   "tools": [
     "fs_read",
     "fs_write",
     "execute_bash",
     "grep",
-    "glob",
-    "code"
+    "glob"
   ],
   "allowedTools": [
     "fs_read",
+    "fs_write",
     "execute_bash",
     "grep",
     "glob"
@@ -24,11 +24,11 @@
   "hooks": {
     "agentSpawn": [
       {
-        "command": "echo '=== 环境检查 ===' ; (python3 -c 'import pdfplumber, docx, openpyxl; print(\"✓ Python 依赖已就绪\")' 2>&1 || echo '✗ 缺少依赖，请运行: pip install -r requirements.txt') ; echo '' ; echo '=== input/ 目录 ===' ; (ls input/*.pdf input/*.docx 2>/dev/null || echo '（空，请放入需求文档）') ; echo '' ; echo '=== history/ ===' ; (test -f history/埋点整合表.xlsx && echo '✓ 埋点整合表已就绪' || echo '✗ 缺少埋点整合表') ; echo \"历史需求: $(ls -d history/*/ 2>/dev/null | wc -l) 个\"",
+        "command": "python3 .kiro/skills/tracking-design/scripts/check.py",
         "description": "检查环境和可用文件"
       }
     ]
   },
   "keyboardShortcut": "ctrl+shift+b",
-  "welcomeMessage": "BeatTrack 埋点方案生成工具已就绪。直接告诉我要分析哪个文档即可。"
+  "welcomeMessage": "BeatTrack 埋点方案生成工具已就绪。直接告诉我要分析哪个文档。"
 }

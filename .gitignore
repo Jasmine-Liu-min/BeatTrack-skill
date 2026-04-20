@@ -1,8 +1,9 @@
 # 数据文件（敏感）
 history/
-input/
-output/
-示例/
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
 
 # Python
 __pycache__/

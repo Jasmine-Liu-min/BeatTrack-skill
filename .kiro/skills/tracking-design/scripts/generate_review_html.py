@@ -255,9 +255,9 @@ def main():
     pdfjs_code = pdfjs_path.read_text(encoding="utf-8")
     worker_b64 = base64.b64encode(worker_path.read_bytes()).decode()
 
-    with open(json_path, "r", encoding="utf-8") as f:
-        text = f.read().replace("\u201c", '"').replace("\u201d", '"')
-    data = json.loads(text)
+    sys.path.insert(0, str(_SCRIPT_DIR))
+    from docx_utils import load_json
+    data = load_json(json_path)
     mapping = build_all_mappings(data, pages)
 
     title = data.get("title", "埋点方案")

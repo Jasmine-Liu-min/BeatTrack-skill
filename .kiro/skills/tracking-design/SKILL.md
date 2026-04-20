@@ -10,17 +10,26 @@ compatibility: Requires Python 3 with pdfplumber, python-docx, openpyxl
 
 脚本统一在 `.kiro/skills/tracking-design/scripts/` 目录下，以下用 `$SCRIPTS` 代替该路径。
 
-## 工作流程（分三个阶段）
+## 断点续跑
 
-每个阶段结束后必须停下来等用户确认，不要自动进入下一阶段。
+每个阶段开始前，先检查 `output/` 下是否已有对应 JSON：
+- `analysis_result.json` → 阶段一已完成
+- `metrics_result.json` → 阶段二已完成
+- `tracking_result.json` → 阶段三已完成
+
+如果上一阶段的 JSON 已存在，直接加载继续，不用重新跑。告知用户"检测到已有阶段X产物，直接进入阶段Y"。
+
+## 工作流程
+
+> 环境检查已独立为 beattrack-check agent（Ctrl+Shift+C），本 skill 专注于生成流程。
 
 ### 阶段一：分析需求
 
 触发词："分析 xxx"
 
-1. 解析需求文档：
+1. 解析需求文档（大文件加 --max-chars 防止输出过长）：
 ```bash
-python3 $SCRIPTS/parse_docs.py input/<文档名>
+python3 $SCRIPTS/parse_docs.py input/<文档名> --max-chars 80000
 ```
 
 2. 全面分析 PRD，整理为 JSON：
@@ -62,7 +71,11 @@ echo '<JSON>' | python3 $SCRIPTS/save_json.py output/analysis_result.json
 python3 $SCRIPTS/generate_analysis_docx.py output/analysis_result.json
 ```
 
-4. 告知用户已生成需求分析文档到 output/，请确认。
+4. 告知用户已生成需求分析文档到 output/。
+
+5. **自动结构检查**：运行 `python3 $SCRIPTS/review.py --stage 1`，不通过则自行修正后重新生成。
+
+6. 通过后告知用户：「结构检查通过。按 Ctrl+Shift+C 可做 AI 深度审查，或直接告诉我继续下一阶段。」
 
 **停下来，等用户确认。**
 
@@ -114,7 +127,11 @@ echo '<JSON>' | python3 $SCRIPTS/save_json.py output/metrics_result.json
 python3 $SCRIPTS/generate_metrics_docx.py output/metrics_result.json
 ```
 
-5. 告知用户已生成指标体系文档到 output/，请确认指标覆盖是否全面、公式是否正确。
+5. 告知用户已生成指标体系文档到 output/。
+
+6. **自动结构检查**：运行 `python3 $SCRIPTS/review.py --stage 2`，不通过则自行修正后重新生成。
+
+7. 通过后告知用户：「结构检查通过。按 Ctrl+Shift+C 可做 AI 深度审查，或直接告诉我继续下一阶段。」
 
 **停下来，等用户确认。**
 
@@ -126,14 +143,14 @@ python3 $SCRIPTS/generate_metrics_docx.py output/metrics_result.json
 
 基于确认的指标体系，倒推需要哪些事件和属性：
 
-1. 查询埋点整合表：
+1. 查询埋点整合表（必须用 --search，不要全量解析）：
 ```bash
 python3 $SCRIPTS/parse_docs.py history/埋点整合表.xlsx --search "关键词1,关键词2"
 ```
 
 2. 参考历史埋点设计：
 ```bash
-python3 $SCRIPTS/parse_docs.py history/<需求名>/<埋点设计>.docx
+python3 $SCRIPTS/parse_docs.py history/<需求名>/<埋点设计>.docx --max-chars 50000
 ```
 
 3. 按 `references/tracking-rules.md` 中的规则设计埋点，确保每个指标都能通过 tracking_items 中的事件和属性算出来。按 `references/output-format.md` 的 JSON 格式输出。将阶段一识别的标签、AB实验、数仓需求完善后一并纳入。
@@ -148,6 +165,16 @@ echo '<JSON>' | python3 $SCRIPTS/save_json.py output/tracking_result.json
 python3 $SCRIPTS/generate_docx.py output/tracking_result.json
 python3 $SCRIPTS/generate_review_html.py input/<文档名> output/tracking_result.json
 ```
+
+6. **自动结构检查**：运行 `python3 $SCRIPTS/review.py --stage 3`，不通过则自行修正后重新生成。
+
+7. 通过后归档本次资料到 history/：
+```bash
+mkdir -p "history/<需求名>"
+cp "input/<文档名>" "history/<需求名>/"
+cp "output/<需求名>-埋点设计_*.docx" "history/<需求名>/"
+```
+告知用户已归档，下次可作为历史参考。
 
 所有文件以 UTF-8 编码读写。
 

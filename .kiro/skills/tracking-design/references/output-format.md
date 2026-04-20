@@ -1,6 +1,6 @@
 # 埋点方案 JSON 输出格式
 
-此格式用于阶段二最终输出。阶段一的分析 JSON 格式见 SKILL.md。
+此格式用于阶段三最终输出。阶段一的分析 JSON 和阶段二的指标 JSON 格式见 SKILL.md。
 
 严格输出以下 JSON（不要用 markdown 代码块包裹）：
 

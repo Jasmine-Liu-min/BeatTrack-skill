@@ -1,33 +1,12 @@
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from docx import Document
-from docx.oxml.ns import qn
-from docx.shared import Pt
-
-
-def set_chinese_font(run, font_name="Microsoft YaHei"):
-    run.font.name = font_name
-    run.font.element.rPr.rFonts.set(qn("w:eastAsia"), font_name)
-
-
-def add_styled_para(doc, text, bold=False):
-    p = doc.add_paragraph()
-    run = p.add_run(text)
-    run.bold = bold
-    set_chinese_font(run)
-    return p
+from docx_utils import create_doc, add_styled_para, load_json
 
 
 def generate(data, output_dir="output"):
-    doc = Document()
-    style = doc.styles["Normal"]
-    style.font.size = Pt(11)
-    style.font.name = "Microsoft YaHei"
-    style.element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
-
+    doc = create_doc()
     title = data.get("title", "需求分析")
 
     doc.add_heading(f"【{title}】需求分析", level=0)
@@ -112,6 +91,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("用法: python generate_analysis_docx.py <json文件路径>")
         sys.exit(1)
-    with open(sys.argv[1], "r", encoding="utf-8") as f:
-        data = json.loads(f.read())
-    generate(data)
+    generate(load_json(sys.argv[1]))

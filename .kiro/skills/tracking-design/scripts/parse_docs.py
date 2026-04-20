@@ -9,12 +9,10 @@ QUOTE_CHARS = '"\u201c\u201d\u2018\u2019\'"'
 
 
 def normalize_quotes(s):
-    """将所有引号字符统一替换为 ASCII 双引号"""
     return re.sub(f"[{re.escape(QUOTE_CHARS)}]", '"', s)
 
 
 def resolve_path(raw):
-    """尝试直接匹配路径，失败则用引号归一化后在父目录中模糊查找"""
     p = Path(raw)
     if p.exists():
         return p
@@ -30,7 +28,7 @@ def resolve_path(raw):
     return base
 
 
-# --------------- PDF（pdfplumber，含表格提取） ---------------
+# --------------- PDF ---------------
 
 def parse_pdf(path):
     import pdfplumber
@@ -38,7 +36,6 @@ def parse_pdf(path):
     with pdfplumber.open(path) as pdf:
         for i, page in enumerate(pdf.pages, 1):
             text = page.extract_text() or ""
-            # 提取表格
             tables = page.extract_tables()
             table_text = ""
             for tbl in tables:
@@ -55,7 +52,6 @@ def parse_pdf(path):
 
 
 def parse_pdf_page_index(path):
-    """返回 [(page_num, text, word_set), ...] 用于 Review HTML 页码定位"""
     import pdfplumber
     pages = []
     with pdfplumber.open(path) as pdf:
@@ -67,20 +63,17 @@ def parse_pdf_page_index(path):
 
 
 def parse_pdf_bytes(path):
-    """返回 PDF 原始字节，用于 Review HTML 内嵌"""
     return Path(path).read_bytes()
 
 
-# --------------- DOCX（含表格提取） ---------------
+# --------------- DOCX ---------------
 
 def parse_docx(path):
     doc = Document(path)
     parts = []
-    # 段落
     for p in doc.paragraphs:
         if p.text.strip():
             parts.append(p.text)
-    # 表格
     for table in doc.tables:
         rows = []
         for row in table.rows:
@@ -92,10 +85,9 @@ def parse_docx(path):
     return "\n".join(parts)
 
 
-# --------------- XLSX（含合并单元格处理 + 按关键词过滤） ---------------
+# --------------- XLSX ---------------
 
 def parse_xlsx(path, search=None):
-    """解析 XLSX。如果 search 不为空，只返回包含任一关键词的行（及表头）。"""
     wb = load_workbook(path, data_only=True)
     lines = []
     keywords = None
@@ -104,7 +96,6 @@ def parse_xlsx(path, search=None):
 
     for sheet in wb.sheetnames:
         ws = wb[sheet]
-        # 构建合并单元格值映射
         merge_map = {}
         for mg in ws.merged_cells.ranges:
             val = ws.cell(mg.min_row, mg.min_col).value
@@ -126,7 +117,6 @@ def parse_xlsx(path, search=None):
             all_rows.append(row_text)
 
         if keywords:
-            # 过滤：只保留包含关键词的行
             matched = []
             for row_text in all_rows:
                 row_lower = row_text.lower()
@@ -138,8 +128,14 @@ def parse_xlsx(path, search=None):
                     lines.append(header)
                 lines.extend(matched)
         else:
+            # 无搜索词时只输出概览：行数、列名、前 5 行样例
             lines.append(f"=== Sheet: {sheet} (rows={ws.max_row}, cols={ws.max_column}) ===")
-            lines.extend(all_rows)
+            if header:
+                lines.append(f"列名: {header}")
+            for sample_row in all_rows[1:6]:
+                lines.append(sample_row)
+            if len(all_rows) > 6:
+                lines.append(f"... 省略 {len(all_rows) - 6} 行，使用 --search 关键词 过滤查看")
 
     return "\n".join(lines)
 
@@ -162,14 +158,26 @@ def parse_file(path, search=None):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("用法: python parse_docs.py <文件路径> [--search 关键词1,关键词2]")
+        print("用法: python parse_docs.py <文件路径> [--search kw1,kw2] [--max-chars N]")
         sys.exit(1)
 
     file_path = sys.argv[1]
     search = None
+    max_chars = None
+
     if "--search" in sys.argv:
         idx = sys.argv.index("--search")
         if idx + 1 < len(sys.argv):
             search = sys.argv[idx + 1]
 
-    print(parse_file(file_path, search=search))
+    if "--max-chars" in sys.argv:
+        idx = sys.argv.index("--max-chars")
+        if idx + 1 < len(sys.argv):
+            max_chars = int(sys.argv[idx + 1])
+
+    result = parse_file(file_path, search=search)
+
+    if max_chars and len(result) > max_chars:
+        result = result[:max_chars] + f"\n\n... [已截断，共 {len(result)} 字符，显示前 {max_chars} 字符。使用 --search 关键词 精确查找]"
+
+    print(result)

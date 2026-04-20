@@ -1,54 +1,12 @@
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
 
-from docx import Document
-from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.oxml.ns import qn
-from docx.shared import Pt
-
-
-def set_chinese_font(run, font_name="Microsoft YaHei"):
-    """同时设置中文和西文字体，避免中文回退到宋体"""
-    run.font.name = font_name
-    run.font.element.rPr.rFonts.set(qn("w:eastAsia"), font_name)
-
-
-def add_table(doc, headers, rows):
-    table = doc.add_table(rows=1 + len(rows), cols=len(headers), style="Table Grid")
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, h in enumerate(headers):
-        cell = table.rows[0].cells[i]
-        cell.text = h
-        for run in cell.paragraphs[0].runs:
-            run.bold = True
-            set_chinese_font(run)
-    for r_idx, row in enumerate(rows):
-        for c_idx, val in enumerate(row):
-            cell = table.rows[r_idx + 1].cells[c_idx]
-            cell.text = str(val)
-            for run in cell.paragraphs[0].runs:
-                set_chinese_font(run)
-
-
-def add_styled_para(doc, text, bold=False, indent=False):
-    p = doc.add_paragraph()
-    if indent:
-        p.paragraph_format.left_indent = Pt(18)
-    run = p.add_run(text)
-    run.bold = bold
-    set_chinese_font(run)
-    return p
+from docx_utils import create_doc, set_chinese_font, add_styled_para, add_table, load_json
 
 
 def generate(data, output_dir="output"):
-    doc = Document()
-    style = doc.styles["Normal"]
-    style.font.size = Pt(11)
-    style.font.name = "Microsoft YaHei"
-    style.element.rPr.rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
-
+    doc = create_doc()
     title = data.get("title", "埋点方案")
 
     doc.add_heading(f"【{title}】", level=0)
@@ -173,8 +131,4 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("用法: python generate_docx.py <json文件路径>")
         sys.exit(1)
-    with open(sys.argv[1], "r", encoding="utf-8") as f:
-        text = f.read()
-    text = text.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
-    data = json.loads(text)
-    generate(data)
+    generate(load_json(sys.argv[1]))
