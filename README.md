@@ -169,6 +169,8 @@ history/
 |------|------|------|
 | `output/analysis_result.json` | 分析 | 需求分析结构化数据 |
 | `output/{需求名}-需求分析_{时间戳}.docx` | 分析 | 需求分析文档（功能、标签、AB实验、数仓需求、待确认问题） |
+| `output/metrics_result.json` | 指标 | 指标体系结构化数据 |
+| `output/{需求名}-指标体系_{时间戳}.docx` | 指标 | 指标体系文档（大盘指标 + 功能指标，含计算公式） |
 | `output/tracking_result.json` | 埋点 | 结构化埋点方案 |
 | `output/{需求名}-埋点设计_{时间戳}.docx` | 埋点 | 格式化埋点设计文档，可直接用于评审 |
 | `output/{需求名}-Review_{时间戳}.html` | 埋点 | 双栏联动评审页（PDF.js 内嵌，离线可用） |

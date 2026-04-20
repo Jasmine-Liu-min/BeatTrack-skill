@@ -89,9 +89,34 @@ python3 $SCRIPTS/generate_analysis_docx.py output/analysis_result.json
 
 每个指标写清楚计算公式，用具体事件名和属性表达。业务方提出的指标不一定合理，需自行判断；同时主动补充有价值的指标。
 
-3. 在对话中向用户展示完整指标体系，说明每个指标的用途和计算方式。
+3. 整理为 JSON：
+```json
+{
+  "title": "需求名称",
+  "sections": [
+    {
+      "name": "大盘指标",
+      "metrics": [
+        { "name": "指标名称", "description": "衡量什么", "formula": "计算公式", "importance": "核心指标/重要/参考" }
+      ]
+    },
+    {
+      "name": "功能指标",
+      "metrics": [...]
+    }
+  ]
+}
+```
 
-**停下来，等用户确认指标覆盖是否全面、公式是否正确。**
+4. 保存并生成指标文档：
+```bash
+echo '<JSON>' | python3 $SCRIPTS/save_json.py output/metrics_result.json
+python3 $SCRIPTS/generate_metrics_docx.py output/metrics_result.json
+```
+
+5. 告知用户已生成指标体系文档到 output/，请确认指标覆盖是否全面、公式是否正确。
+
+**停下来，等用户确认。**
 
 ---
 
