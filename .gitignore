@@ -1,0 +1,13 @@
+# 数据文件（敏感）
+history/
+input/
+output/
+示例/
+
+# Python
+__pycache__/
+*.pyc
+
+# 打包产物
+*.tar.gz
+*.zip
